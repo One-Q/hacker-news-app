@@ -1,0 +1,90 @@
+# Source - https://stackoverflow.com/a/49099219
+# Posted by bennygenel, modified by community. See post 'Timeline' for change history
+# Retrieved 2026-09-01, License - CC BY-SA 4.0
+
+# OSX
+#
+.DS_Store
+
+# Xcode
+#
+build/
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+xcuserdata
+*.xccheckout
+*.moved-aside
+DerivedData
+*.hmap
+*.ipa
+*.xcuserstate
+project.xcworkspace
+
+# Android/IntelliJ
+#
+build/
+.idea
+.gradle
+local.properties
+*.iml
+
+# node.js
+#
+node_modules/
+npm-debug.log
+yarn-error.log
+# This project uses npm, so package-lock.json is committed and yarn.lock is ignored.
+yarn.lock
+
+# BUCK
+buck-out/
+\.buckd/
+*.keystore
+
+# CocoaPods
+#
+ios/Pods/
+
+# Ruby / Bundler (used for CocoaPods via the Gemfile)
+#
+vendor/bundle/
+.bundle/
+
+# Android/Gradle extras
+#
+*.hprof
+.cxx/
+.kotlin/
+
+# Environment files
+#
+.env
+.env.*.local
+
+# Editors
+#
+.vscode/
+
+# Jest
+#
+coverage/
+
+# Fastlane
+#
+# It is recommended to not store the screenshots in the git repo. Instead, use Fastlane to re-generate the
+# screenshots whenever they are needed.
+# For more information about the recommended setup visit:
+# https://docs.fastlane.tools/best-practices/source-control/
+
+*/fastlane/report.xml
+*/fastlane/Preview.html
+*/fastlane/screenshots
+
+# Bundle artifact
+*.jsbundle
