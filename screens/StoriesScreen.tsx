@@ -57,6 +57,25 @@ export const StoriesScreen = () => {
     }, 3000);
   };
 
+  const fetchAndSetFirstPage = useCallback(async (selectedFeed: Feed, signal: AbortSignal) => {
+    const ids = await fetchStoryIds(selectedFeed, signal);
+    const firstPageIds = ids.slice(0, STORIES_PER_PAGE);
+    const firstStories = await fetchStories(firstPageIds, signal);
+    const hasMoreAfterFirstPage = firstPageIds.length === STORIES_PER_PAGE;
+
+    setStoryIds(ids);
+    setStories(firstStories);
+    setPage(1);
+    setHasMore(hasMoreAfterFirstPage);
+
+    feedCache.current[selectedFeed] = {
+      storyIds: ids,
+      stories: firstStories,
+      page: 1,
+      hasMore: hasMoreAfterFirstPage,
+    };
+  }, []);
+
   const loadFeed = useCallback(async (selectedFeed: Feed) => {
     abortController.current?.abort();
 
@@ -88,34 +107,7 @@ export const StoriesScreen = () => {
     setRefreshing(false);
 
     try {
-      const ids = await fetchStoryIds(
-        selectedFeed,
-        controller.signal,
-      );
-
-      const firstPageIds = ids.slice(
-        0,
-        STORIES_PER_PAGE,
-      );
-
-      const firstStories = await fetchStories(
-        firstPageIds,
-        controller.signal,
-      );
-
-      const hasMoreAfterFirstPage = firstPageIds.length === STORIES_PER_PAGE;
-
-      setStoryIds(ids);
-      setStories(firstStories);
-      setPage(1);
-      setHasMore(hasMoreAfterFirstPage);
-
-      feedCache.current[selectedFeed] = {
-        storyIds: ids,
-        stories: firstStories,
-        page: 1,
-        hasMore: hasMoreAfterFirstPage,
-      };
+      await fetchAndSetFirstPage(selectedFeed, controller.signal);
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') {
         return;
@@ -128,7 +120,7 @@ export const StoriesScreen = () => {
         setLoading(false);
       }
     }
-  }, []);
+  }, [fetchAndSetFirstPage]);
 
   useEffect(() => {
     loadFeed(feed);
@@ -214,31 +206,7 @@ export const StoriesScreen = () => {
     abortController.current = controller;
 
     try {
-      const ids = await fetchStoryIds(feed, controller.signal);
-
-      const firstPageIds = ids.slice(
-        0,
-        STORIES_PER_PAGE,
-      );
-
-      const firstStories = await fetchStories(
-        firstPageIds,
-        controller.signal,
-      );
-
-      const hasMoreAfterFirstPage = firstPageIds.length === STORIES_PER_PAGE;
-
-      setStoryIds(ids);
-      setStories(firstStories);
-      setPage(1);
-      setHasMore(hasMoreAfterFirstPage);
-
-      feedCache.current[feed] = {
-        storyIds: ids,
-        stories: firstStories,
-        page: 1,
-        hasMore: hasMoreAfterFirstPage,
-      };
+      await fetchAndSetFirstPage(feed, controller.signal);
     } catch (err) {
       if (
         err instanceof Error &&

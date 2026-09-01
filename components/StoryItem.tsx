@@ -24,6 +24,7 @@ const StoryItem = React.memo(({ story }: Props) => {
   return (
     <View style={styles.container} testID="story-item">
       <Pressable
+        testID="story-title-pressable"
         disabled={!story.url}
         onPress={handlePress}
       >

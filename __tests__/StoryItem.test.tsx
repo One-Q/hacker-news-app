@@ -9,10 +9,16 @@ import ReactTestRenderer from 'react-test-renderer';
 import StoryItem from '../components/StoryItem';
 import { Story } from '../types/story';
 
-// react-native's Pressable is wrapped in React.memo, so its exported
-// reference doesn't match the inner component type in the render tree.
-const isPressable = (node: ReactTestRenderer.ReactTestInstance) =>
-  typeof node.type === 'function' && node.type.name === 'Pressable';
+// Pressable's composite element and the host node it renders both receive
+// testID; only the composite exposes onPress, so pick that one.
+const findByTestID = (
+  root: ReactTestRenderer.ReactTestInstance,
+  testID: string,
+) =>
+  root.find(
+    (node) =>
+      node.props.testID === testID && typeof node.props.onPress === 'function',
+  );
 
 const baseStory: Story = {
   id: 1,
@@ -58,7 +64,7 @@ test('opens the story url when pressed', () => {
     renderer = ReactTestRenderer.create(<StoryItem story={story} />);
   });
 
-  const pressable = renderer!.root.findAll(isPressable)[0];
+  const pressable = findByTestID(renderer!.root, 'story-title-pressable');
   expect(pressable.props.disabled).toBe(false);
 
   ReactTestRenderer.act(() => {
@@ -75,6 +81,6 @@ test('disables the pressable when the story has no url', () => {
     renderer = ReactTestRenderer.create(<StoryItem story={baseStory} />);
   });
 
-  const pressable = renderer!.root.findAll(isPressable)[0];
+  const pressable = findByTestID(renderer!.root, 'story-title-pressable');
   expect(pressable.props.disabled).toBe(true);
 });
