@@ -40,8 +40,7 @@ In a separate terminal, build and run the app:
 yarn android
 
 # iOS
-bundle install          # first time only
-bundle exec pod install # first time, and whenever native deps change
+npx pod-install
 yarn ios
 ```
 
@@ -65,8 +64,19 @@ constants/paginations.ts     Pagination page size
 utils/time.ts                 Relative time formatting
 ```
 
+## Loading, switching feeds, and error handling
+
+- **Initial load** shows a full-screen spinner. **Load more** (infinite scroll) shows a footer spinner instead, since only the next page is loading and the existing list shouldn't disappear.
+- **Switching feeds**: each feed (`top`/`new`/`best`) is cached in memory after its first successful load, so revisiting a feed already loaded this session shows it instantly with no extra network request, per the assignment's "avoid unnecessary requests" requirement. Any in-flight request is aborted before a new one starts, so a slow response for a feed you've navigated away from can't overwrite the feed you're now viewing with stale data. The list is also remounted per feed (`key={feed}`) so each tab starts scrolled to the top rather than inheriting the scroll position left over from whichever feed you were on before.
+- **Refresh** (pull-to-refresh) always re-fetches from the network and overwrites the cache, since the point of refreshing is to bypass whatever's cached.
+- **Error cases**:
+  - A feed-level failure (e.g. `topstories.json` fails) shows a dismissible error banner that auto-clears after 3s, and does not clear the list already on screen.
+  - Per-story failures (a single `item/{id}.json` request failing, timing out, or resolving to `null`) are caught individually and that story is dropped rather than failing the whole page — one bad id shouldn't break the feed.
+  - The story-id endpoints can include non-story items (jobs, polls, comments); those are filtered out since the UI only knows how to render stories.
+
 ## Smaller improvements
 
 Not implemented, but worth doing next:
 
 - Error banner auto-dismisses after 3s with no retry action; a manual "Retry" button would be more useful than waiting it out.
+- Per-feed cache never expires; a TTL (or invalidate-on-app-resume) would avoid showing stale stories if the app is left open for a long time.
