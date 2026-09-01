@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -6,9 +6,9 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ErrorBanner, FeedSelector, LoadingFooter, StoryItem} from '../components'
+import { ErrorBanner, FeedSelector, LoadingFooter, StoryItem} from '../components';
 
 import { STORIES_PER_PAGE } from '../constants/paginations';
 import {
@@ -57,7 +57,7 @@ export const StoriesScreen = () => {
     }, 3000);
   };
 
-  const loadFeed = async (selectedFeed: Feed) => {
+  const loadFeed = useCallback(async (selectedFeed: Feed) => {
     abortController.current?.abort();
 
     const cached = feedCache.current[selectedFeed];
@@ -116,19 +116,19 @@ export const StoriesScreen = () => {
         page: 1,
         hasMore: hasMoreAfterFirstPage,
       };
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
         return;
       }
 
-      console.error(error);
+      console.error(err);
       showError('Unable to fetch stories.');
     } finally {
       if (!controller.signal.aborted) {
         setLoading(false);
       }
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadFeed(feed);
@@ -136,7 +136,7 @@ export const StoriesScreen = () => {
     return () => {
       abortController.current?.abort();
     };
-  }, [feed]);
+  }, [feed, loadFeed]);
 
   useEffect(() => {
     return () => {
@@ -188,14 +188,14 @@ export const StoriesScreen = () => {
         page: nextPage,
         hasMore: nextHasMore,
       };
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
         return;
       }
 
-      console.error(error);
+      console.error(err);
       showError('Unable to load more stories.');
-      setLoadMoreError(true)
+      setLoadMoreError(true);
     } finally {
       if (!controller.signal.aborted) {
         setLoadingMore(false);
@@ -239,15 +239,15 @@ export const StoriesScreen = () => {
         page: 1,
         hasMore: hasMoreAfterFirstPage,
       };
-    } catch (error) {
+    } catch (err) {
       if (
-        error instanceof Error &&
-        error.name === 'AbortError'
+        err instanceof Error &&
+        err.name === 'AbortError'
       ) {
         return;
       }
 
-      console.error(error);
+      console.error(err);
       showError('Unable to refresh stories.');
     } finally {
       if (!controller.signal.aborted) {
@@ -282,6 +282,11 @@ export const StoriesScreen = () => {
           onEndReachedThreshold={0.5}
           refreshing={refreshing}
           onRefresh={refresh}
+          ListEmptyComponent={
+            <View style={styles.emptyMessage}>
+              <Text>No stories to show.</Text>
+            </View>
+          }
           ListFooterComponent={
             loadingMore ? (
               <LoadingFooter />
@@ -319,6 +324,10 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   },
   endMessage: {
+    padding: 24,
+    alignItems: 'center'
+  },
+  emptyMessage: {
     padding: 24,
     alignItems: 'center'
   }

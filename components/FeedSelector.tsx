@@ -24,6 +24,7 @@ const FeedSelector = ({selectedFeed, onFeedChange}: Props) => {
         return (
           <Pressable
             key={feed}
+            testID={`feed-${feed}`}
             onPress={() => onFeedChange(feed)}
             style={[
               styles.button,
@@ -69,4 +70,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default FeedSelector
+export default FeedSelector;

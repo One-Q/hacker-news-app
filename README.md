@@ -69,6 +69,3 @@ utils/time.ts                 Relative time formatting
 Not implemented, but worth doing next:
 
 - Error banner auto-dismisses after 3s with no retry action; a manual "Retry" button would be more useful than waiting it out.
-- No empty state UI if a feed returns zero stories.
-- `StoryItem` isn't memoized, so the whole list re-renders on every state change.
-- No ESLint config file, even though `yarn lint` is wired up in `package.json`.

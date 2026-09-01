@@ -8,10 +8,17 @@ import ReactTestRenderer from 'react-test-renderer';
 
 import FeedSelector from '../components/FeedSelector';
 
-// react-native's Pressable is wrapped in React.memo, so its exported
-// reference doesn't match the inner component type in the render tree.
-const isPressable = (node: ReactTestRenderer.ReactTestInstance) =>
-  typeof node.type === 'function' && node.type.name === 'Pressable';
+// findAllByProps matches both the composite Pressable and the host node it
+// renders (both receive testID); only the composite exposes onPress, so
+// pick that one.
+const findByTestID = (
+  root: ReactTestRenderer.ReactTestInstance,
+  testID: string,
+) =>
+  root.find(
+    (node) =>
+      node.props.testID === testID && typeof node.props.onPress === 'function',
+  );
 
 test('renders a button for each feed', () => {
   let renderer: ReactTestRenderer.ReactTestRenderer;
@@ -39,9 +46,9 @@ test('calls onFeedChange with the pressed feed', () => {
     );
   });
 
-  const buttons = renderer!.root.findAll(isPressable);
+  const bestButton = findByTestID(renderer!.root, 'feed-best');
   ReactTestRenderer.act(() => {
-    buttons[2].props.onPress();
+    bestButton.props.onPress();
   });
 
   expect(onFeedChange).toHaveBeenCalledWith('best');

@@ -14,7 +14,7 @@ type Props = {
   story: Story;
 };
 
-const StoryItem = ({ story }: Props) => {
+const StoryItem = React.memo(({ story }: Props) => {
   const handlePress = () => {
     if (story.url) {
       Linking.openURL(story.url);
@@ -22,7 +22,7 @@ const StoryItem = ({ story }: Props) => {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} testID="story-item">
       <Pressable
         disabled={!story.url}
         onPress={handlePress}
@@ -42,7 +42,7 @@ const StoryItem = ({ story }: Props) => {
       </Text>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {
