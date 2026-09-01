@@ -39,13 +39,12 @@ local.properties
 node_modules/
 npm-debug.log
 yarn-error.log
-# This project uses npm, so package-lock.json is committed and yarn.lock is ignored.
-yarn.lock
 
 # BUCK
 buck-out/
 \.buckd/
 *.keystore
+!android/app/debug.keystore
 
 # CocoaPods
 #
