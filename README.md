@@ -55,13 +55,13 @@ npx tsc --noEmit  # type-check
 ## Project structure
 
 ```
-screens/StoriesScreen.tsx    Main screen: feed selection and rendering
-hooks/useStories.ts          Fetching, pagination, caching, refresh and error state
-services/hackerNewsApi.ts    Hacker News Firebase API client
-components/                  ErrorBanner, FeedSelector, LoadingFooter, StoryItem
-types/story.ts                Feed and Story types
-constants/paginations.ts     Pagination page size
-utils/time.ts                 Relative time formatting
+src/screens/StoriesScreen.tsx    Main screen: feed selection and rendering
+src/hooks/useStories.ts          Fetching, pagination, caching, refresh and error state
+src/services/hackerNewsApi.ts    Hacker News Firebase API client
+src/components/                  ErrorBanner, FeedSelector, LoadingFooter, StoryItem
+src/types/story.ts                Feed and Story types
+src/constants/paginations.ts     Pagination page size
+src/utils/time.ts                 Relative time formatting
 ```
 
 ## Loading, switching feeds, and error handling
