@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-import { ErrorBanner, FeedSelector, LoadingFooter, StoryItem} from '../compponents'
+import { ErrorBanner, FeedSelector, LoadingFooter, StoryItem} from '../components'
 
 import { STORIES_PER_PAGE } from '../constants/paginations';
 import {
@@ -36,7 +36,14 @@ export const StoriesScreen = () => {
 
   const errorTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  console.log(storyIds.length, stories.length, hasMore)
+  type FeedCacheEntry = {
+    storyIds: number[];
+    stories: Story[];
+    page: number;
+    hasMore: boolean;
+  };
+
+  const feedCache = useRef<Partial<Record<Feed, FeedCacheEntry>>>({});
 
   const showError = (message: string) => {
     setError(message);
@@ -53,6 +60,21 @@ export const StoriesScreen = () => {
   const loadFeed = async (selectedFeed: Feed) => {
     abortController.current?.abort();
 
+    const cached = feedCache.current[selectedFeed];
+
+    if (cached) {
+      setLoading(false);
+      setLoadingMore(false);
+      setRefreshing(false);
+      setLoadMoreError(false);
+      setError(null);
+      setStoryIds(cached.storyIds);
+      setStories(cached.stories);
+      setPage(cached.page);
+      setHasMore(cached.hasMore);
+      return;
+    }
+
     const controller = new AbortController();
     abortController.current = controller;
 
@@ -62,6 +84,8 @@ export const StoriesScreen = () => {
     setPage(0);
     setLoadMoreError(false);
     setHasMore(true);
+    setLoadingMore(false);
+    setRefreshing(false);
 
     try {
       const ids = await fetchStoryIds(
@@ -79,9 +103,19 @@ export const StoriesScreen = () => {
         controller.signal,
       );
 
+      const hasMoreAfterFirstPage = firstPageIds.length === STORIES_PER_PAGE;
+
       setStoryIds(ids);
       setStories(firstStories);
       setPage(1);
+      setHasMore(hasMoreAfterFirstPage);
+
+      feedCache.current[selectedFeed] = {
+        storyIds: ids,
+        stories: firstStories,
+        page: 1,
+        hasMore: hasMoreAfterFirstPage,
+      };
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         return;
@@ -104,6 +138,14 @@ export const StoriesScreen = () => {
     };
   }, [feed]);
 
+  useEffect(() => {
+    return () => {
+      if (errorTimeout.current) {
+        clearTimeout(errorTimeout.current);
+      }
+    };
+  }, []);
+
   const loadMore = async () => {
     if (loading || loadingMore || loadMoreError || !hasMore) {
       return;
@@ -121,21 +163,43 @@ export const StoriesScreen = () => {
 
     setLoadingMore(true);
 
+    abortController.current?.abort();
+    const controller = new AbortController();
+    abortController.current = controller;
+
     try {
-      const nextStories = await fetchStories(nextIds);
+      const nextStories = await fetchStories(nextIds, controller.signal);
+      const nextPage = page + 1;
+      const nextHasMore = end < storyIds.length;
 
       setStories((currentStories) => [
         ...currentStories,
         ...nextStories,
       ]);
 
-      setPage((currentPage) => currentPage + 1);
+      setPage(nextPage);
+      setHasMore(nextHasMore);
+
+      const cached = feedCache.current[feed];
+
+      feedCache.current[feed] = {
+        storyIds,
+        stories: [...(cached?.stories ?? stories), ...nextStories],
+        page: nextPage,
+        hasMore: nextHasMore,
+      };
     } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        return;
+      }
+
       console.error(error);
       showError('Unable to load more stories.');
       setLoadMoreError(true)
     } finally {
-      setLoadingMore(false);
+      if (!controller.signal.aborted) {
+        setLoadingMore(false);
+      }
     }
   };
 
@@ -145,8 +209,12 @@ export const StoriesScreen = () => {
     setError(null);
     setHasMore(true);
 
+    abortController.current?.abort();
+    const controller = new AbortController();
+    abortController.current = controller;
+
     try {
-      const ids = await fetchStoryIds(feed);
+      const ids = await fetchStoryIds(feed, controller.signal);
 
       const firstPageIds = ids.slice(
         0,
@@ -155,11 +223,22 @@ export const StoriesScreen = () => {
 
       const firstStories = await fetchStories(
         firstPageIds,
+        controller.signal,
       );
+
+      const hasMoreAfterFirstPage = firstPageIds.length === STORIES_PER_PAGE;
 
       setStoryIds(ids);
       setStories(firstStories);
       setPage(1);
+      setHasMore(hasMoreAfterFirstPage);
+
+      feedCache.current[feed] = {
+        storyIds: ids,
+        stories: firstStories,
+        page: 1,
+        hasMore: hasMoreAfterFirstPage,
+      };
     } catch (error) {
       if (
         error instanceof Error &&
@@ -171,7 +250,9 @@ export const StoriesScreen = () => {
       console.error(error);
       showError('Unable to refresh stories.');
     } finally {
-      setRefreshing(false);
+      if (!controller.signal.aborted) {
+        setRefreshing(false);
+      }
     }
   };
 

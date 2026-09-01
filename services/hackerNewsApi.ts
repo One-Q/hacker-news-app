@@ -14,10 +14,18 @@ export const fetchStory = async (id: number, signal?: AbortSignal): Promise<Stor
 
 export const fetchStories = async (ids: number[], signal?: AbortSignal): Promise<Story[]> => {
   const results = await Promise.all(
-    ids.map((id) => fetchStory(id, signal)),
+    ids.map((id) =>
+      fetchStory(id, signal).catch((error) => {
+        if (error instanceof Error && error.name === 'AbortError') {
+          throw error;
+        }
+
+        return null;
+      }),
+    ),
   );
 
   return results.filter(
-    (story): story is Story => story !== null,
+    (story): story is Story => story !== null && story.type === 'story',
   );
 };

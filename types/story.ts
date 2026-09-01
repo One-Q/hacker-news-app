@@ -2,7 +2,7 @@ export type Feed = 'top' | 'new' | 'best';
 
 export type Story = {
   id: number;
-  type: 'story';
+  type: string;
   by: string;
   time: number;
   title: string;
