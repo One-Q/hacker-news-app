@@ -6,6 +6,7 @@ import React from 'react';
 import { ActivityIndicator, FlatList, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import ReactTestRenderer from 'react-test-renderer';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import ErrorBanner from '../components/ErrorBanner';
 import { StoriesScreen } from '../screens/StoriesScreen';
@@ -64,11 +65,17 @@ const flushTimers = () =>
   });
 
 const renderScreen = async () => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <SafeAreaProvider>
-        <StoriesScreen />
-      </SafeAreaProvider>,
+      <QueryClientProvider client={queryClient}>
+        <SafeAreaProvider>
+          <StoriesScreen />
+        </SafeAreaProvider>
+      </QueryClientProvider>,
     );
   });
   await flushTimers();

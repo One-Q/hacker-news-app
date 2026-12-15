@@ -1,15 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { STORIES_PER_PAGE } from '../constants/paginations';
 import { fetchStories, fetchStoryIds } from '../services/hackerNewsApi';
 import { Feed, Story } from '../types/story';
-
-type FeedCacheEntry = {
-  storyIds: number[];
-  stories: Story[];
-  page: number;
-  hasMore: boolean;
-};
 
 export type UseStoriesResult = {
   stories: Story[];
@@ -22,208 +16,91 @@ export type UseStoriesResult = {
   refresh: () => Promise<void>;
 };
 
-export const useStories = (feed: Feed): UseStoriesResult => {
-  const [storyIds, setStoryIds] = useState<number[]>([]);
-  const [stories, setStories] = useState<Story[]>([]);
+const POLL_INTERVAL = 5000;
 
-  const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+export const useStories = (feed: Feed, active = true): UseStoriesResult => {
+  const storyIdsQuery = useQuery({
+    queryKey: ['storyIds', feed],
+    queryFn: ({ signal }) => fetchStoryIds(feed, signal),
+    staleTime: POLL_INTERVAL,
+    refetchInterval: active ? POLL_INTERVAL : false,
+  });
 
-  const [page, setPage] = useState(0);
+  const storyIds = storyIdsQuery.data ?? [];
+
+  const storiesQuery = useInfiniteQuery({
+    queryKey: ['stories', feed],
+    queryFn: ({ pageParam, signal }) => {
+      const start = pageParam * STORIES_PER_PAGE;
+      const end = start + STORIES_PER_PAGE;
+      return fetchStories(storyIds.slice(start, end), signal);
+    },
+    initialPageParam: 0,
+    getNextPageParam: (_lastPage, _allPages, lastPageParam) => {
+      const nextPageParam = lastPageParam + 1;
+      return nextPageParam * STORIES_PER_PAGE < storyIds.length ? nextPageParam : undefined;
+    },
+    enabled: storyIds.length > 0,
+    staleTime: POLL_INTERVAL,
+  });
+
   const [error, setError] = useState<string | null>(null);
-  const [loadMoreError, setLoadMoreError] = useState(false);
+  // Only true for user-initiated pull-to-refresh, not background polling/refetches.
   const [refreshing, setRefreshing] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
 
-  const abortController = useRef<AbortController | null>(null);
-  const errorTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const feedCache = useRef<Partial<Record<Feed, FeedCacheEntry>>>({});
+  useEffect(() => {
+    let message: string | null = null;
 
-  const showError = (message: string) => {
-    setError(message);
-
-    if (errorTimeout.current) {
-      clearTimeout(errorTimeout.current);
+    if (storiesQuery.isFetchNextPageError) {
+      message = 'Unable to load more stories.';
+    } else if (storyIdsQuery.isLoadingError || storiesQuery.isLoadingError) {
+      message = 'Unable to fetch stories.';
+    } else if (storyIdsQuery.isRefetchError || storiesQuery.isRefetchError) {
+      message = 'Unable to refresh stories.';
     }
 
-    errorTimeout.current = setTimeout(() => {
-      setError(null);
-    }, 3000);
-  };
-
-  const fetchAndSetFirstPage = useCallback(async (selectedFeed: Feed, signal: AbortSignal) => {
-    const ids = await fetchStoryIds(selectedFeed, signal);
-    const firstPageIds = ids.slice(0, STORIES_PER_PAGE);
-    const firstStories = await fetchStories(firstPageIds, signal);
-    const hasMoreAfterFirstPage = firstPageIds.length === STORIES_PER_PAGE;
-
-    setStoryIds(ids);
-    setStories(firstStories);
-    setPage(1);
-    setHasMore(hasMoreAfterFirstPage);
-
-    feedCache.current[selectedFeed] = {
-      storyIds: ids,
-      stories: firstStories,
-      page: 1,
-      hasMore: hasMoreAfterFirstPage,
-    };
-  }, []);
-
-  const loadFeed = useCallback(async (selectedFeed: Feed) => {
-    abortController.current?.abort();
-
-    const cached = feedCache.current[selectedFeed];
-
-    if (cached) {
-      setLoading(false);
-      setLoadingMore(false);
-      setRefreshing(false);
-      setLoadMoreError(false);
-      setError(null);
-      setStoryIds(cached.storyIds);
-      setStories(cached.stories);
-      setPage(cached.page);
-      setHasMore(cached.hasMore);
+    if (!message) {
       return;
     }
 
-    const controller = new AbortController();
-    abortController.current = controller;
+    setError(message);
+    const timeout = setTimeout(() => setError(null), 3000);
 
-    setLoading(true);
-    setStories([]);
-    setStoryIds([]);
-    setPage(0);
-    setLoadMoreError(false);
-    setHasMore(true);
-    setLoadingMore(false);
-    setRefreshing(false);
+    return () => clearTimeout(timeout);
+  }, [
+    storiesQuery.isFetchNextPageError,
+    storyIdsQuery.isLoadingError,
+    storiesQuery.isLoadingError,
+    storyIdsQuery.isRefetchError,
+    storiesQuery.isRefetchError,
+  ]);
 
-    try {
-      await fetchAndSetFirstPage(selectedFeed, controller.signal);
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        return;
-      }
-
-      console.error(err);
-      showError('Unable to fetch stories.');
-    } finally {
-      if (!controller.signal.aborted) {
-        setLoading(false);
-      }
-    }
-  }, [fetchAndSetFirstPage]);
-
-  useEffect(() => {
-    loadFeed(feed);
-
-    return () => {
-      abortController.current?.abort();
-    };
-  }, [feed, loadFeed]);
-
-  useEffect(() => {
-    return () => {
-      if (errorTimeout.current) {
-        clearTimeout(errorTimeout.current);
-      }
-    };
-  }, []);
+  const stories = storiesQuery.data?.pages.flat() ?? [];
 
   const loadMore = async () => {
-    if (loading || loadingMore || loadMoreError || !hasMore) {
+    if (storiesQuery.isFetching || !storiesQuery.hasNextPage) {
       return;
     }
 
-    const start = page * STORIES_PER_PAGE;
-    const end = start + STORIES_PER_PAGE;
-
-    const nextIds = storyIds.slice(start, end);
-
-    if (nextIds.length === 0) {
-      setHasMore(false);
-      return;
-    }
-
-    setLoadingMore(true);
-
-    abortController.current?.abort();
-    const controller = new AbortController();
-    abortController.current = controller;
-
-    try {
-      const nextStories = await fetchStories(nextIds, controller.signal);
-      const nextPage = page + 1;
-      const nextHasMore = end < storyIds.length;
-
-      setStories((currentStories) => [
-        ...currentStories,
-        ...nextStories,
-      ]);
-
-      setPage(nextPage);
-      setHasMore(nextHasMore);
-
-      const cached = feedCache.current[feed];
-
-      feedCache.current[feed] = {
-        storyIds,
-        stories: [...(cached?.stories ?? stories), ...nextStories],
-        page: nextPage,
-        hasMore: nextHasMore,
-      };
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        return;
-      }
-
-      console.error(err);
-      showError('Unable to load more stories.');
-      setLoadMoreError(true);
-    } finally {
-      if (!controller.signal.aborted) {
-        setLoadingMore(false);
-      }
-    }
+    await storiesQuery.fetchNextPage();
   };
 
   const refresh = async () => {
     setRefreshing(true);
-    setLoadMoreError(false);
-    setError(null);
-    setHasMore(true);
-
-    abortController.current?.abort();
-    const controller = new AbortController();
-    abortController.current = controller;
 
     try {
-      await fetchAndSetFirstPage(feed, controller.signal);
-    } catch (err) {
-      if (
-        err instanceof Error &&
-        err.name === 'AbortError'
-      ) {
-        return;
-      }
-
-      console.error(err);
-      showError('Unable to refresh stories.');
+      await Promise.all([storyIdsQuery.refetch(), storiesQuery.refetch()]);
     } finally {
-      if (!controller.signal.aborted) {
-        setRefreshing(false);
-      }
+      setRefreshing(false);
     }
   };
 
   return {
     stories,
-    loading,
-    loadingMore,
+    loading: storyIdsQuery.isLoading || storiesQuery.isLoading,
+    loadingMore: storiesQuery.isFetchingNextPage,
     error,
-    hasMore,
+    hasMore: storiesQuery.hasNextPage ?? false,
     refreshing,
     loadMore,
     refresh,
