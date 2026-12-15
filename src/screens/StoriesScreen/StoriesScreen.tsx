@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { FeedSelector } from '../components';
-import { Feed } from '../types/story';
+import { FeedSelector } from '../../components';
+import { Feed } from '../../types/story';
 import { FeedList } from './FeedList';
 
 export const StoriesScreen = () => {

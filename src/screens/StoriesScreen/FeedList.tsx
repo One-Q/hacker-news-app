@@ -1,9 +1,9 @@
 import React from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 
-import { ErrorBanner, LoadingFooter, StoryItem } from '../components';
-import { useStories } from '../hooks/useStories';
-import { Feed } from '../types/story';
+import { ErrorBanner, LoadingFooter, StoryItem } from '../../components';
+import { useStories } from '../../hooks/useStories';
+import { Feed } from '../../types/story';
 
 type Props = {
   feed: Feed;
