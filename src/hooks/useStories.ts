@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
-import { STORIES_PER_PAGE } from '../constants/paginations';
+import { STORIES_PER_PAGE, POLL_INTERVAL } from '../constants/paginations';
 import { fetchStories, fetchStoryIds } from '../services/hackerNewsApi';
 import { Feed, Story } from '../types/story';
 
@@ -15,8 +15,6 @@ export type UseStoriesResult = {
   loadMore: () => Promise<void>;
   refresh: () => Promise<void>;
 };
-
-const POLL_INTERVAL = 5000;
 
 export const useStories = (feed: Feed, active = true): UseStoriesResult => {
   const storyIdsQuery = useQuery({
